@@ -1,0 +1,18 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/userdb
+    username: userapi
+    password: userapi123
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: validate
+
+logging:
+  level:
+    com.delivery.user: DEBUG
+    org.springframework.security: DEBUG
+    org.hibernate.SQL: DEBUG
