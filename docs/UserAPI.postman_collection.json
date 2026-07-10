@@ -1,0 +1,234 @@
+{
+  "info": {
+    "name": "UserAPI",
+    "description": "UserAPI — Microsserviço de gerenciamento de identidades\n\nBase URL: http://localhost:8080/api/v1\n\n## Autenticação\n- Endpoints públicos: `POST /users`, `POST /auth/login`\n- Demais endpoints: requerem header `Authorization: Bearer <token>`\n\n## Idempotency\n- `POST /users` requer header `Idempotency-Key` (UUID)\n\n## Erro padrão\n```json\n{\n  \"error\": {\n    \"code\": \"ERROR_CODE\",\n    \"message\": \"Descrição do erro\",\n    \"trace_id\": \"uuid\"\n  }\n}\n```",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "idempotency_key",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"maria@email.com\",\n  \"password\": \"Senha@123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "description": "Autenticar usuário e obter token JWT.\n\n**Rate Limit:** 10 req/min por IP + email\n\n**Response 200:**\n```json\n{\n  \"token\": \"jwt_string\",\n  \"expires_in\": 86400,\n  \"last_login_at\": \"2026-07-10T12:00:00Z\",\n  \"user\": {\n    \"id\": 1,\n    \"name\": \"Maria Silva\",\n    \"email\": \"maria@email.com\"\n  }\n}\n```"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/logout",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "logout"]
+            },
+            "description": "Realizar logout (cliente descarta o token).\n\n**Auth:** Bearer JWT\n**Rate Limit:** 30 req/min por usuário"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Criar usuário",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('idempotency_key', require('uuid').v4());"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Maria Silva\",\n  \"email\": \"maria@email.com\",\n  \"cpf\": \"123.456.789-00\",\n  \"password\": \"Senha@123\",\n  \"phone\": \"11999999999\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/users",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users"]
+            },
+            "description": "Criar nova conta de usuário (registro).\n\n**Auth:** Não requerida\n**Rate Limit:** 5 req/min por IP\n**Idempotency:** Requer header `Idempotency-Key` (UUID)\n\n**Validações:**\n- name: 3 a 100 caracteres\n- email: formato válido\n- cpf: formato XXX.XXX.XXX-XX\n- password: 8+ chars, 1 maiúscula, 1 número, 1 especial\n- phone: opcional, apenas dígitos (+55 automático)"
+          }
+        },
+        {
+          "name": "Buscar meu perfil",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users", "me"]
+            },
+            "description": "Obter dados do próprio perfil.\n\n**Auth:** Bearer JWT\n**Rate Limit:** 100 req/min por usuário"
+          }
+        },
+        {
+          "name": "Atualizar meu perfil",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Maria Souza\",\n  \"email\": \"maria.novo@email.com\",\n  \"phone\": \"11988888888\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users", "me"]
+            },
+            "description": "Atualizar dados do perfil.\n\n**Auth:** Bearer JWT\n**Rate Limit:** 30 req/min por usuário\n\n**Nota:** Todos os campos são opcionais. CPF não é atualizável."
+          }
+        },
+        {
+          "name": "Alterar senha",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Senha@123\",\n  \"newPassword\": \"NovaSenha@456\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/me/password",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users", "me", "password"]
+            },
+            "description": "Alterar senha do usuário.\n\n**Auth:** Bearer JWT\n**Rate Limit:** 5 req/min por usuário"
+          }
+        },
+        {
+          "name": "Excluir minha conta",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users", "me"]
+            },
+            "description": "Excluir conta (soft delete).\n\n**Auth:** Bearer JWT\n**Rate Limit:** 3 req/min por usuário\n\n**Response 204:** No content"
+          }
+        },
+        {
+          "name": "Buscar usuário por ID (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "users", "1"]
+            },
+            "description": "Buscar qualquer usuário por ID (uso administrativo).\n\n**Auth:** Bearer JWT + role `admin`\n**Rate Limit:** 50 req/min por admin\n\n**Response 200:**\n```json\n{\n  \"id\": 1,\n  \"name\": \"Maria Silva\",\n  \"email\": \"maria@email.com\",\n  \"cpf\": \"123.456.789-00\",\n  \"phone\": \"+5511999999999\",\n  \"status\": \"active\",\n  \"role\": \"customer\",\n  \"created_at\": \"2026-07-09T17:00:00Z\",\n  \"updated_at\": null,\n  \"deleted_at\": null\n}\n```"
+          }
+        }
+      ]
+    }
+  ]
+}

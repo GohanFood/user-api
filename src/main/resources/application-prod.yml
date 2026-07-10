@@ -1,0 +1,19 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+  jpa:
+    show-sql: false
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-hours: 24
+
+logging:
+  level:
+    com.delivery.user: WARN
+    org.springframework.security: WARN
